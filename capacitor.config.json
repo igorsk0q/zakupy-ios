@@ -1,0 +1,6 @@
+{
+  "appId": "pl.zakupki.app",
+  "appName": "Zakupki",
+  "webDir": "www",
+  "ios": { "contentInset": "never" }
+}
