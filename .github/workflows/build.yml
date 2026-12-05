@@ -1,0 +1,55 @@
+name: Build iOS IPA
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: macos-14
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Install dependencies
+        run: npm install
+
+      - name: Prepare web files
+        run: |
+          mkdir -p www
+          cp index.html www/index.html
+
+      - name: Add iOS project
+        run: npx cap add ios
+
+      - name: Generate app icon
+        run: |
+          brew install librsvg
+          mkdir -p assets
+          sed 's/ rx="112"//' ikona-zakupki.svg > icon-square.svg
+          rsvg-convert -w 1024 -h 1024 icon-square.svg -o assets/icon-only.png
+          npx @capacitor/assets generate --ios
+
+      - name: Sync
+        run: npx cap sync ios
+
+      - name: Build unsigned app
+        working-directory: ios/App
+        run: |
+          xcodebuild -workspace App.xcworkspace -scheme App -configuration Release \
+            -sdk iphoneos -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+
+      - name: Package IPA
+        run: |
+          mkdir Payload
+          cp -R ios/App/build/Build/Products/Release-iphoneos/App.app Payload/
+          zip -qry Zakupki.ipa Payload
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Zakupki-ipa
+          path: Zakupki.ipa
